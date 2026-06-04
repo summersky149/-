@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Summary Assistant with Gemini</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f7fb;
+            color: #333;
+        }
+        h1 { text-align: center; color: #1a73e8; }
+        .section {
+            background: white;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        label { font-weight: bold; display: block; margin-bottom: 8px; }
+        input[type="password"], textarea {
+            width: 100%;
+            padding: 10px;
+            box-sizing: border-box;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            margin-bottom: 10px;
+        }
+        button {
+            background-color: #1a73e8;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            width: 100%;
+        }
+        button:hover { background-color: #1557b0; }
+        button:disabled { background-color: #ccc; cursor: not-allowed; }
+        .file-list { margin-top: 10px; font-size: 14px; color: #555; }
+        #output {
+            white-space: pre-wrap;
+            background: #f8f9fa;
+            padding: 15px;
+            border-left: 4px solid #1a73e8;
+            border-radius: 4px;
+            min-height: 100px;
+        }
+        .loading { color: #666; font-style: italic; }
+    </style>
+</head>
+<body>
+
+    <h1>PDF Summary Assistant</h1>
+
+    <div class="section">
+        <label for="apiKey">Gemini API Key</label>
+        <input type="password" id="apiKey" placeholder="AIzaSy...（あなたのAPIキー入力を入力してください）">
+        <p style="font-size: 12px; color: #666; margin: 0;">※キーはブラウザ内でのみ使用され、サーバーには送信されません。</p>
+    </div>
+
+    <div class="section">
+        <label for="pdfFiles">PDFファイル（複数選択可）</label>
+        <input type="file" id="pdfFiles" accept=".pdf" multiple>
+        <div id="fileList" class="file-list"></div>
+        
+        <label for="instruction" style="margin-top: 15px;">AIへの指示（プロンプト）</label>
+        <textarea id="instruction" rows="4">以下のPDFファイルの内容を読み込み、重要なポイントを箇条書きで分かりやすくまとめてください。</textarea>
+        
+        <button id="processBtn" onclick="processPDFs()">PDFを分析して実行</button>
+    </div>
+
+    <div class="section">
+        <label>生成結果</label>
+        <div id="output">ここに結果が表示されます。</div>
+    </div>
+
+    <script>
+        // PDF.jsのワーカーを設定
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+
+        const fileInput = document.getElementById('pdfFiles');
+        const fileListDiv = document.getElementById('fileList');
+
+        // 選択されたファイル名の表示
+        fileInput.addEventListener('change', () => {
+            fileListDiv.innerHTML = '';
+            if (fileInput.files.length > 0) {
+                const ul = document.createElement('ul');
+                for (let file of fileInput.files) {
+                    const li = document.createElement('li');
+                    li.textContent = `${
